@@ -8,7 +8,8 @@ use nestmem_core::{
     CleanerTokio
 };
 pub mod tokenizer;
-pub mod command;
+pub mod parser;
+pub mod tokens;
 mod client;
 
 #[tokio::main]
