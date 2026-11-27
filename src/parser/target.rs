@@ -1,5 +1,5 @@
 use std::str::SplitWhitespace;
-use crate::tokenizer::ErrorToken;
+use super::ErrorToken;
 use crate::tokens::traget::*;
 
 pub enum TypeTraget{
@@ -8,10 +8,6 @@ pub enum TypeTraget{
 }
 
 impl TypeTraget {
-    pub fn to_target(self) -> Traget {
-        return Traget { op: self };
-    }
-
     pub fn parse<'a>(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>>{
         let first_command = tokens.next()
             .ok_or(ErrorToken::Empty)?;
@@ -63,7 +59,5 @@ impl TypeTraget {
 
 }
 
-pub struct Traget{
-    pub op: TypeTraget
-}
+
 

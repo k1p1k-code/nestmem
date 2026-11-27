@@ -1,16 +1,19 @@
+use std::sync::Arc;
+
 use tokio::{
     self,
     net::TcpListener,
-    io::{ReadBuf}
 };
 use nestmem_core::{
     NestMem,
     CleanerTokio
 };
-pub mod tokenizer;
+
 pub mod parser;
 pub mod tokens;
 mod client;
+
+use client::handle_client;
 
 #[tokio::main]
 async fn main() {
@@ -19,7 +22,12 @@ async fn main() {
 
     loop {
         let (socket, _addr) = listener.accept().await.unwrap();
-        
+        let client_nestmem = Arc::clone(&nest_mem.root);
+        tokio::spawn(async move {
+            if let Err(_) = handle_client(socket, client_nestmem).await{
+                unimplemented!()
+            }
+        });
         
     }
 }

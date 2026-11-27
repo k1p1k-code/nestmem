@@ -3,7 +3,7 @@ use std::sync::Arc;
 use nestmem_core::{Group, Object, StorageWalker, SystemTtl};
 
 use crate::parser::{ErrorExecute, target::{TypeTraget}};
-use crate::tokenizer::ErrorToken;
+use super::ErrorToken;
 use crate::tokens::{method::*, common::*};
 
 
@@ -78,7 +78,7 @@ impl TypeMethod {
         Ok(m)
     }
 
-    pub fn execute(&self, target: TypeTraget, root: Arc<Group>) -> Result<ExecuteReply, ErrorExecute>{
+    pub fn execute(self, target: TypeTraget, root: Arc<Group>) -> Result<ExecuteReply, ErrorExecute>{
         let paths = target.get_paths();
         for path in paths{
             let mut sw = StorageWalker::from_group(root.clone());
@@ -87,7 +87,7 @@ impl TypeMethod {
             }
             match self {
                 TypeMethod::CreateItem(key,value ,ttl ) => {
-                    let _obj = Object::item(key.clone(), value.clone(), ttl.clone(), Arc::downgrade(&sw.current_dir))?;
+                    let _obj = Object::item(key, value, ttl, Arc::downgrade(&sw.current_dir))?;
                     return Ok(ExecuteReply::Created)
                     
                 },

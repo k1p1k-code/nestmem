@@ -1,9 +1,11 @@
+use std::sync::Arc;
 
-use std::hash::BuildHasher;
+use crate::parser::{TypeTraget, TypeMethod};
 
+use nestmem_core::Group;
 use tokio::{io::{AsyncBufReadExt, AsyncWriteExt, BufReader}, net::TcpStream};
 
-async fn handle_client(mut socket: TcpStream) -> std::io::Result<()>{
+pub async fn handle_client(mut socket: TcpStream, root: Arc<Group>) -> std::io::Result<()>{
     let (reader, mut writer) = socket.split();
     let mut buf_reader = BufReader::new(reader);
     let mut line = String::new();
@@ -18,8 +20,21 @@ async fn handle_client(mut socket: TcpStream) -> std::io::Result<()>{
             continue;
         }
 
+        let res = (|| -> Result<_, Box<dyn std::fmt::Display + Send>> {
+            let mut tokens = input.split_whitespace();
+            let target = TypeTraget::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
+            let method = TypeMethod::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
+            method.execute(target, root.clone()).map_err(|e| Box::new(e) as _)
+        })();
         
-        writer.write_all(b"OK").await?;
+        match res {
+            Ok(data) => {
+                writer.write_all(format!("{}\n", data).as_bytes()).await?;
+            }
+            Err(e) => {
+                writer.write_all(format!("ERR: {}\n", e).as_bytes()).await?;
+            }
+        }
     }
     Ok(())
 }

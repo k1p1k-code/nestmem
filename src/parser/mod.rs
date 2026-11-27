@@ -1,9 +1,18 @@
 mod target;
 mod method;
 use nestmem_core::{ErrorNM, ErrorSW};
-pub use target::{Traget, TypeTraget};
-pub use method::{Method, TypeMethod};
+pub use target::TypeTraget;
+pub use method::TypeMethod;
 
+#[derive(strum_macros::Display)]
+pub enum ErrorToken<'a>{
+    Empty,
+    EmptyArgs(&'a str),
+    InvalidArgs(&'a str),
+    UnkownToken(&'a str)
+}
+
+#[derive(strum_macros::Display)]
 pub enum ErrorExecute{
     ErrorNm(ErrorNM),
     ErrorSw(ErrorSW)
