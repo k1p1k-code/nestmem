@@ -1,6 +1,6 @@
 use std::str::SplitWhitespace;
 use crate::tokenizer::ErrorToken;
-use crate::tokens::Traget::*;
+use crate::tokens::traget::*;
 
 pub enum TypeTraget{
     In(String),
