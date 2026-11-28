@@ -2,6 +2,11 @@
 name = "nestmem"
 version = "0.1.0"
 edition = "2024"
+description = "A application that run server cache storage in RAM with TTL support"
+license = "Apache-2.0"
+repository = "https://github.com/k1p1k-code/nestmem"
+readme = "README.md"
+keywords = ["cache", "ttl", "memory", "storage", "in-memory", "server", "tcp", "async", "multi-thread"]
 
 [dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util"] }
