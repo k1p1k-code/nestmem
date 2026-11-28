@@ -6,7 +6,7 @@ use crate::parser::{ErrorExecute, target::TypeTraget};
 use super::ErrorToken;
 use crate::tokens::{method::*, common::*};
 
-enum TypeGetItem{
+pub enum TypeGetItem{
     Ttl,
     Value
 }

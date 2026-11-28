@@ -8,3 +8,4 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "i
 nestmem-core = {git="https://github.com/k1p1k-code/nestmem-core.git", rev = "21b138c", features=["tokio-cleaner", "storage-walker"]}
 strum = "0.28.0"
 strum_macros = "0.28.0"
+serde = { version="1.0.229", features = ["derive"]}

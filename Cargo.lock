@@ -107,6 +107,7 @@ name = "nestmem"
 version = "0.1.0"
 dependencies = [
  "nestmem-core",
+ "serde",
  "strum",
  "strum_macros",
  "tokio",

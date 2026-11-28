@@ -36,10 +36,10 @@ pub async fn handle_client(mut socket: TcpStream, root: Arc<Group>) -> std::io::
 
         match res {
             Ok(data) => {
-                writer.write_all(format!("OK: {}\n", data).as_bytes()).await?;
+                writer.write_all(format!("OK {}\n", data).as_bytes()).await?;
             }
             Err(e) => {
-                writer.write_all(format!("ERR: {}\n", e).as_bytes()).await?;
+                writer.write_all(format!("ERR {}\n", e).as_bytes()).await?;
             }
         }
     }

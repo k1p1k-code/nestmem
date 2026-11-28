@@ -11,6 +11,7 @@ use nestmem_core::{
 pub mod parser;
 pub mod tokens;
 mod client;
+mod config;
 
 use client::handle_client;
 
