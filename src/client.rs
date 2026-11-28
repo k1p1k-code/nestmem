@@ -1,13 +1,65 @@
 use std::sync::Arc;
+use std::time::Duration;
 
-use crate::parser::{TypeTraget, TypeMethod};
-
+use crate::config::UsersConfig;
+use crate::parser::{TypeMethod, TypeTraget};
 use nestmem_core::Group;
-use tokio::{io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader}, net::TcpStream};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    net::TcpStream,
+};
 
 const MAX_LINE_LEN: u64 = 4096;
+const AUTH_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub async fn handle_client(mut socket: TcpStream, root: Arc<Group>) -> std::io::Result<()>{
+pub async fn handle_auth(
+    socket: &mut TcpStream,
+    users: Arc<Vec<UsersConfig>>,
+) -> std::io::Result<Option<String>> {
+    let (reader, mut writer) = socket.split();
+    let buf_reader = BufReader::new(reader);
+    writer.write_all(b"WAIT AUTH\n").await?;
+    let mut line = String::new();
+    let read_result = tokio::time::timeout(
+        AUTH_TIMEOUT,
+        buf_reader.take(MAX_LINE_LEN).read_line(&mut line),
+    )
+    .await;
+
+    let bytes_read = match read_result {
+        Ok(res) => res?,
+        Err(_e) => {
+            let _ = writer.write_all(b"ERR AuthTimeout\n").await;
+            return Ok(None);
+        }
+    };
+
+    if bytes_read == 0 {
+        return Ok(None);
+    }
+
+    let mut tokens = line.trim().split_whitespace();
+    let cmd = tokens.next();
+    let username = tokens.next();
+    let password = tokens.next();
+
+    if let (Some("auth"), Some(user), Some(pass), None) = (cmd, username, password, tokens.next()) {
+        if users
+            .iter()
+            .any(|u| u.username == user && u.password == pass)
+        {
+            return Ok(Some(user.to_string()));
+        }
+    }
+
+    Ok(None)
+}
+
+pub async fn handle_client(
+    socket: &mut TcpStream,
+    root: Arc<Group>,
+    _username: String,
+) -> std::io::Result<()> {
     let (reader, mut writer) = socket.split();
     let mut buf_reader = BufReader::new(reader);
     writer.write_all(b"CONNNECT\n").await?;
@@ -31,12 +83,16 @@ pub async fn handle_client(mut socket: TcpStream, root: Arc<Group>) -> std::io::
             let mut tokens = input.split_whitespace();
             let target = TypeTraget::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
             let method = TypeMethod::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
-            method.execute(target, root.clone()).map_err(|e| Box::new(e) as _)
+            method
+                .execute(target, root.clone())
+                .map_err(|e| Box::new(e) as _)
         })();
 
         match res {
             Ok(data) => {
-                writer.write_all(format!("OK {}\n", data).as_bytes()).await?;
+                writer
+                    .write_all(format!("OK {}\n", data).as_bytes())
+                    .await?;
             }
             Err(e) => {
                 writer.write_all(format!("ERR {}\n", e).as_bytes()).await?;
