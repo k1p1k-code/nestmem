@@ -103,19 +103,24 @@ impl TypeMethod {
                     
                 },
                 TypeMethod::GetItem(key, typ) => {
-                    let item = match sw.current_dir.find_obj_for_key(key)?.typ{
+                    let obj = sw.current_dir.find_obj_for_key(key)?;
+                    let item = match &obj.typ{
                         ObjectType::Item(i) => i,
                         ObjectType::Group(_) => return Err(ErrorExecute::ErrorType("receive group"))
                     };
-                    let f= match typ {
-                        TypeGetItem::Value => item.va;
+                    let data= match typ {
+                        TypeGetItem::Value => item.get_value(),
                         TypeGetItem::Ttl => {
-                            sw.current_dir.
+                            match item.get_ttl(){
+                                Some(st) => {
+                                    format!("{}s", st.remaining_secs())
+                                },
+                                None => "None".to_string()
+                            }
                         }
                     };
-                    return Ok(ExecuteReply::Data(value))
+                    return Ok(ExecuteReply::Data(data))
                 }
-                _ => unimplemented!()
             }
         }
 

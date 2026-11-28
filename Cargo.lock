@@ -115,7 +115,7 @@ dependencies = [
 [[package]]
 name = "nestmem-core"
 version = "0.0.3"
-source = "git+https://github.com/k1p1k-code/nestmem-core.git?rev=4b5665c#4b5665c6e876e3190f189f5af9b23297448235c5"
+source = "git+https://github.com/k1p1k-code/nestmem-core.git?rev=21b138c#21b138c5eb501f68d12534e221cc6cfaf5072ef8"
 dependencies = [
  "dashmap",
  "enum_dispatch",
