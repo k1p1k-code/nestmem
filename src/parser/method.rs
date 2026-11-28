@@ -1,4 +1,5 @@
 use nestmem_core::{Group, Object, ObjectType, StorageWalker, SystemTtl};
+use tracing::info;
 use std::str::SplitWhitespace;
 use std::sync::Arc;
 
@@ -108,11 +109,13 @@ impl TypeMethod {
             }
             match self {
                 TypeMethod::CreateItem(key, value, ttl) => {
-                    let _obj = Object::item(key, value, ttl, Arc::downgrade(&sw.current_dir))?;
+                    let _obj = Object::item(key.clone(), value.clone(), ttl.clone(), Arc::downgrade(&sw.current_dir))?;
+                    info!(key = %key, value = %key, ttl = ?ttl, "New object(item)");
                     return Ok(ExecuteReply::Created);
                 }
                 TypeMethod::GetItem(key, typ) => {
-                    let obj = sw.current_dir.find_obj_for_key(key)?;
+                    let obj = sw.current_dir.find_obj_for_key(key.clone())?;
+                    info!(key = %key, "Searching for an object by key");
                     let item = match &obj.typ {
                         ObjectType::Item(i) => i,
                         ObjectType::Group(_) => {

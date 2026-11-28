@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct InitConfig {
+    pub port: u16,
     pub users: Vec<UsersConfig>,
     pub initial_groups: Vec<GroupConfig>,
 }

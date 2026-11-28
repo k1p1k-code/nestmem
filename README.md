@@ -2,7 +2,7 @@
 k1p1k-code@pc:~$ nc 127.0.0.1 2314
 WAIT AUTH
 auth service-notify 1111
-CONNNECT
+CONNECT
 in /notify create item k k 1m
 OK Created
 in /notify get item k value
@@ -14,6 +14,7 @@ OK Data(27s)
 
 Example config
 ``` yaml
+port: 2314
 users:
   - username: service-notify
     password: 1111
