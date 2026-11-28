@@ -3,15 +3,22 @@ use std::sync::Arc;
 use crate::parser::{TypeTraget, TypeMethod};
 
 use nestmem_core::Group;
-use tokio::{io::{AsyncBufReadExt, AsyncWriteExt, BufReader}, net::TcpStream};
+use tokio::{io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader}, net::TcpStream};
+
+const MAX_LINE_LEN: u64 = 4096;
 
 pub async fn handle_client(mut socket: TcpStream, root: Arc<Group>) -> std::io::Result<()>{
     let (reader, mut writer) = socket.split();
     let mut buf_reader = BufReader::new(reader);
+    writer.write_all(b"CONNNECT\n").await?;
     let mut line = String::new();
     loop {
         line.clear();
-        let bytes_read = buf_reader.read_line(&mut line).await?;
+        let bytes_read = (&mut buf_reader)
+            .take(MAX_LINE_LEN)
+            .read_line(&mut line)
+            .await?;
+
         if bytes_read == 0 {
             break;
         }
@@ -26,10 +33,10 @@ pub async fn handle_client(mut socket: TcpStream, root: Arc<Group>) -> std::io::
             let method = TypeMethod::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
             method.execute(target, root.clone()).map_err(|e| Box::new(e) as _)
         })();
-        
+
         match res {
             Ok(data) => {
-                writer.write_all(format!("{}\n", data).as_bytes()).await?;
+                writer.write_all(format!("OK: {}\n", data).as_bytes()).await?;
             }
             Err(e) => {
                 writer.write_all(format!("ERR: {}\n", e).as_bytes()).await?;

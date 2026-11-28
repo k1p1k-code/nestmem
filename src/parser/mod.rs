@@ -7,13 +7,17 @@ pub use method::TypeMethod;
 #[derive(strum_macros::Display)]
 pub enum ErrorToken<'a>{
     Empty,
+    #[strum(to_string = "EmptyArgs({0})")]
     EmptyArgs(&'a str),
+    #[strum(to_string = "InvalidArgs({0})")]
     InvalidArgs(&'a str),
+    #[strum(to_string = "UnkownToken({0})")]
     UnkownToken(&'a str)
 }
 
 #[derive(strum_macros::Display)]
 pub enum ErrorExecute{
+    ErrorType(&'static str),
     ErrorNm(ErrorNM),
     ErrorSw(ErrorSW)
 }

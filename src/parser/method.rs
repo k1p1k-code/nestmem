@@ -1,21 +1,27 @@
 use std::str::SplitWhitespace;
 use std::sync::Arc;
-use nestmem_core::{Group, Object, StorageWalker, SystemTtl};
+use nestmem_core::{Group, Object, ObjectType, StorageWalker, SystemTtl};
 
-use crate::parser::{ErrorExecute, target::{TypeTraget}};
+use crate::parser::{ErrorExecute, target::TypeTraget};
 use super::ErrorToken;
 use crate::tokens::{method::*, common::*};
 
+enum TypeGetItem{
+    Ttl,
+    Value
+}
 
 pub enum TypeMethod{
     CreateItem(String, String, Option<SystemTtl>),
-    GetItem(String)
+    GetItem(String, TypeGetItem)
 }
 
 #[derive(strum_macros::Display)]
 pub enum ExecuteReply{
     Created,
     Ok,
+    #[strum(to_string="Data({0})")]
+    Data(String),
     Unkown
 }
 
@@ -32,7 +38,7 @@ impl TypeMethod {
                     let obj_as = tokens.next()
                         .ok_or(ErrorToken::EmptyArgs("item | group"))?.to_string();
                     match obj_as.as_str(){
-                        GROUP => {
+                        ITEM => {
                             let key = tokens.next()
                                 .ok_or(ErrorToken::EmptyArgs("key"))?.to_string();
                             let value = tokens.next()
@@ -50,7 +56,7 @@ impl TypeMethod {
                                     match last_char {
                                         'm' => Ok(SystemTtl::new(nestmem_core::TimeTtl::Minutes(val))),
                                         's' => Ok(SystemTtl::new(nestmem_core::TimeTtl::Seconds(val))),
-                                        _ => Err(ErrorToken::EmptyArgs("m | s in ttl")),
+                                        _ => Err(ErrorToken::InvalidArgs("m | s in ttl")),
                                     }
                                 })
                                 .transpose()?;
@@ -67,7 +73,12 @@ impl TypeMethod {
                         ITEM => {
                             let key = tokens.next()
                                 .ok_or(ErrorToken::EmptyArgs("key"))?.to_string();
-                            TypeMethod::GetItem(key)
+                            let typ = match tokens.next().ok_or(ErrorToken::EmptyArgs("ttl | value"))?{
+                                "value" => TypeGetItem::Value,
+                                "ttl" => TypeGetItem::Ttl,
+                                _ => return Err(ErrorToken::InvalidArgs("only value | ttl"))
+                            };
+                            TypeMethod::GetItem(key, typ)
                         }
                         GROUP => todo!(), 
                         _ => return Err(ErrorToken::InvalidArgs("only item | group"))
@@ -91,6 +102,19 @@ impl TypeMethod {
                     return Ok(ExecuteReply::Created)
                     
                 },
+                TypeMethod::GetItem(key, typ) => {
+                    let item = match sw.current_dir.find_obj_for_key(key)?.typ{
+                        ObjectType::Item(i) => i,
+                        ObjectType::Group(_) => return Err(ErrorExecute::ErrorType("receive group"))
+                    };
+                    let f= match typ {
+                        TypeGetItem::Value => item.va;
+                        TypeGetItem::Ttl => {
+                            sw.current_dir.
+                        }
+                    };
+                    return Ok(ExecuteReply::Data(value))
+                }
                 _ => unimplemented!()
             }
         }
