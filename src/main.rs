@@ -1,4 +1,5 @@
 use anyhow::Context;
+use clap::Parser;
 use nestmem_core::{CleanerThread, NestMem};
 use std::sync::Arc;
 use tokio::{self, net::TcpListener};
@@ -6,6 +7,7 @@ use tracing::info;
 use tracing_subscriber::EnvFilter;
 
 mod client;
+mod args;
 pub mod config;
 pub mod parser;
 pub mod tokens;
@@ -14,10 +16,10 @@ use client::process_connection;
 
 use crate::config::InitConfig;
 
-const DEFAULT_CONFIG_PATH: &str = "config-nestmem.yaml";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    let args = args::Args::try_parse().expect("Argument parsing error");
     let (non_blocking, _guard) = tracing_appender::non_blocking(std::io::stdout());
     tracing_subscriber::fmt()
         .with_writer(non_blocking)
@@ -27,8 +29,8 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let nest_mem: NestMem<CleanerThread> = NestMem::new();
 
-    let config_str = std::fs::read_to_string(DEFAULT_CONFIG_PATH)
-        .with_context(|| format!("Can't read {DEFAULT_CONFIG_PATH}"))?;
+    let config_str = std::fs::read_to_string(args.config_path.clone())
+        .with_context(|| format!("Can't read {:?}", args.config_path))?;
 
     let config = InitConfig::from_yaml(&config_str, nest_mem.root.clone())?;
 
