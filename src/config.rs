@@ -212,7 +212,6 @@ users:
               
 initial_groups:
   - name: notify
-    allowed_group: true
     ttl_policy: LazyItemTtl
     groups:
     - name: android

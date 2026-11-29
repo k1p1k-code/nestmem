@@ -3,7 +3,7 @@ use clap::Parser;
 use nestmem_core::{CleanerThread, NestMem};
 use std::sync::Arc;
 use tokio::{self, net::TcpListener};
-use tracing::info;
+use tracing::{info, error};
 use tracing_subscriber::EnvFilter;
 
 mod client;
@@ -20,6 +20,7 @@ use crate::config::InitConfig;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = args::Args::try_parse().expect("Argument parsing error");
+    info!("Parsing args");
     let (non_blocking, _guard) = tracing_appender::non_blocking(std::io::stdout());
     tracing_subscriber::fmt()
         .with_writer(non_blocking)
@@ -48,7 +49,7 @@ async fn main() -> anyhow::Result<()> {
             if let Err(s) =
                 process_connection(socket, ip.clone(), client_nestmem, client_users).await
             {
-                panic!("{}", s)
+                error!("{}", s)
             }
             info!(ip = %ip, "Disconnected");
         });
