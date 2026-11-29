@@ -19,6 +19,8 @@ pub enum TypeMethod {
     CreateItem(String, String, Option<SystemTtl>),
     #[strum(to_string = "GetItem")]
     GetItem(String, TypeGetItem),
+    #[strum(to_string = "DeleteItem")]
+    DeleteItem(String),
 }
 
 #[derive(strum_macros::Display)]
@@ -37,68 +39,78 @@ impl TypeMethod {
 
     pub fn parse<'a>(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>> {
         let first_command = tokens.next().ok_or(ErrorToken::Empty)?;
+        let obj_as = tokens.next().ok_or(ErrorToken::EmptyArgs("item | group"))?;
         let m = match first_command {
-            METHOD_CREATE => {
-                let obj_as = tokens
-                    .next()
-                    .ok_or(ErrorToken::EmptyArgs("item | group"))?
-                    .to_string();
-                match obj_as.as_str() {
-                    ITEM => {
-                        let key = tokens
-                            .next()
-                            .ok_or(ErrorToken::EmptyArgs("key"))?
-                            .to_string();
-                        let value = tokens
-                            .next()
-                            .ok_or(ErrorToken::EmptyArgs("value"))?
-                            .to_string();
-                        let ttl = tokens
-                            .next()
-                            .map(|ttl_as| {
-                                if ttl_as == "none" {
-                                    return Ok(None);
+            METHOD_CREATE => match obj_as {
+                ITEM => {
+                    let key = tokens
+                        .next()
+                        .ok_or(ErrorToken::EmptyArgs("key"))?
+                        .to_string();
+                    let value = tokens
+                        .next()
+                        .ok_or(ErrorToken::EmptyArgs("value"))?
+                        .to_string();
+                    let ttl = tokens
+                        .next()
+                        .map(|ttl_as| {
+                            if ttl_as == "none" {
+                                return Ok(None);
+                            }
+                            let (last_idx, last_char) = ttl_as
+                                .char_indices()
+                                .next_back()
+                                .ok_or(ErrorToken::EmptyArgs("m | s"))?;
+                            let val: u64 = ttl_as[..last_idx]
+                                .parse()
+                                .map_err(|_| ErrorToken::EmptyArgs("invalid number"))?;
+                            match last_char {
+                                'm' => {
+                                    Ok(Some(SystemTtl::new(nestmem_core::TimeTtl::Minutes(val))))
                                 }
-                                let (last_idx, last_char) = ttl_as
-                                    .char_indices()
-                                    .next_back()
-                                    .ok_or(ErrorToken::EmptyArgs("m | s"))?;
-                                let val: u64 = ttl_as[..last_idx]
-                                    .parse()
-                                    .map_err(|_| ErrorToken::EmptyArgs("invalid number"))?;
-                                match last_char {
-                                    'm' => Ok(Some(SystemTtl::new(nestmem_core::TimeTtl::Minutes(val)))),
-                                    's' => Ok(Some(SystemTtl::new(nestmem_core::TimeTtl::Seconds(val)))),
-                                    _ => Err(ErrorToken::InvalidArgs("m | s in ttl")),
+                                's' => {
+                                    Ok(Some(SystemTtl::new(nestmem_core::TimeTtl::Seconds(val))))
                                 }
-                            })
-                            .transpose()?
-                            .flatten();
-                        TypeMethod::CreateItem(key, value, ttl)
-                    }
-                    GROUP => todo!(),
-                    _ => return Err(ErrorToken::InvalidArgs("only item | group")),
+                                _ => Err(ErrorToken::InvalidArgs("m | s in ttl")),
+                            }
+                        })
+                        .transpose()?
+                        .flatten();
+                    TypeMethod::CreateItem(key, value, ttl)
                 }
-            }
-            METHOD_GET => {
-                let obj_as = tokens.next().ok_or(ErrorToken::EmptyArgs("item | group"))?;
-                match obj_as {
-                    ITEM => {
-                        let key = tokens
-                            .next()
-                            .ok_or(ErrorToken::EmptyArgs("key"))?
-                            .to_string();
-                        let typ = match tokens.next().ok_or(ErrorToken::EmptyArgs("ttl | value"))? {
-                            "value" => TypeGetItem::Value,
-                            "ttl" => TypeGetItem::Ttl,
-                            _ => return Err(ErrorToken::InvalidArgs("only value | ttl")),
-                        };
-                        TypeMethod::GetItem(key, typ)
-                    }
-                    GROUP => todo!(),
-                    _ => return Err(ErrorToken::InvalidArgs("only item | group")),
+                GROUP => todo!(),
+                _ => return Err(ErrorToken::InvalidArgs("only item | group")),
+            },
+            METHOD_GET => match obj_as {
+                ITEM => {
+                    let key = tokens
+                        .next()
+                        .ok_or(ErrorToken::EmptyArgs("key"))?
+                        .to_string();
+                    let typ = match tokens.next().ok_or(ErrorToken::EmptyArgs("ttl | value"))? {
+                        "value" => TypeGetItem::Value,
+                        "ttl" => TypeGetItem::Ttl,
+                        _ => return Err(ErrorToken::InvalidArgs("only value | ttl")),
+                    };
+                    TypeMethod::GetItem(key, typ)
                 }
-            }
+                GROUP => todo!(),
+                _ => return Err(ErrorToken::InvalidArgs("only item | group")),
+            },
+
+            METHOD_DELETE => match obj_as {
+                ITEM => {
+                    let key = tokens
+                        .next()
+                        .ok_or(ErrorToken::EmptyArgs("key"))?
+                        .to_string();
+
+                    TypeMethod::DeleteItem(key)
+                }
+                GROUP => todo!(),
+                _ => return Err(ErrorToken::InvalidArgs("only item | group")),
+            },
+
             other => return Err(ErrorToken::UnkownToken(other)),
         };
         Ok(m)
@@ -152,6 +164,12 @@ impl TypeMethod {
                     };
                     return Ok(ExecuteReply::Data(data));
                 }
+
+                TypeMethod::DeleteItem(key) => {
+                    let obj = sw.current_dir.find_obj_for_key(key.clone())?;
+                    obj.delete()?;
+                    return Ok(ExecuteReply::Ok);
+                }
             }
         }
 
@@ -166,10 +184,12 @@ impl TypeMethod {
         let perm = match self {
             TypeMethod::CreateItem(_, _, _) => PermissionsGroups::CreateItem,
             TypeMethod::GetItem(_, _) => PermissionsGroups::GetItem,
+            TypeMethod::DeleteItem(_) => PermissionsGroups::DeleteItem,
         };
 
         loop {
-            match user_permissions.has_permission(storage_walker.current_dir.clone(), perm.clone()) {
+            match user_permissions.has_permission(storage_walker.current_dir.clone(), perm.clone())
+            {
                 Some(allowed) => return allowed,
                 None => {
                     if storage_walker.up().is_err() {
@@ -179,7 +199,6 @@ impl TypeMethod {
             }
         }
     }
-
 }
 
 pub struct Method {

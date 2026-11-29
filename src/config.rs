@@ -68,6 +68,7 @@ pub struct AllowedGroups {
 pub enum PermissionsGroups {
     GetItem,
     CreateItem,
+    DeleteItem,
 }
 
 impl InitConfig {
@@ -121,11 +122,7 @@ impl InitConfig {
 }
 
 impl UserPermissions {
-    pub fn has_permission(
-        &self,
-        group: Arc<Group>,
-        permission: PermissionsGroups,
-    ) -> Option<bool> {
+    pub fn has_permission(&self, group: Arc<Group>, permission: PermissionsGroups) -> Option<bool> {
         self.allowed_groups
             .get(&GroupKey(group))
             .map(|allowed| allowed.permissions_groups.contains(&permission))

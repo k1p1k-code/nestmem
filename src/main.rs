@@ -1,8 +1,8 @@
 use anyhow::Context;
-use nestmem_core::{CleanerTokio, NestMem};
+use nestmem_core::{CleanerThread, NestMem};
 use std::sync::Arc;
 use tokio::{self, net::TcpListener};
-use tracing::{error, info};
+use tracing::info;
 use tracing_subscriber::EnvFilter;
 
 mod client;
@@ -10,7 +10,7 @@ pub mod config;
 pub mod parser;
 pub mod tokens;
 
-use client::{handle_auth, handle_client};
+use client::process_connection;
 
 use crate::config::InitConfig;
 
@@ -25,7 +25,7 @@ async fn main() -> anyhow::Result<()> {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")), // уровень по умолчанию: info
         )
         .init();
-    let nest_mem: NestMem<CleanerTokio> = NestMem::new();
+    let nest_mem: NestMem<CleanerThread> = NestMem::new();
 
     let config_str = std::fs::read_to_string(DEFAULT_CONFIG_PATH)
         .with_context(|| format!("Can't read {DEFAULT_CONFIG_PATH}"))?;
@@ -37,18 +37,16 @@ async fn main() -> anyhow::Result<()> {
         .unwrap();
     info!("The server is running on port {}", config.port);
     loop {
-        let (mut socket, addr) = listener.accept().await.unwrap();
+        let (socket, addr) = listener.accept().await.unwrap();
         let ip = Arc::new(addr.ip());
         info!(ip = %ip, "Connected");
         let client_nestmem = Arc::clone(&nest_mem.root);
         let client_users = config.users.clone();
         tokio::spawn(async move {
-            if let Ok(Some(user)) = handle_auth(&mut socket, ip.clone(), client_users).await {
-                if let Err(_) =
-                    handle_client(&mut socket, ip.clone(), client_nestmem, user.clone()).await
-                {
-                    error!(ip = %ip, username = %user.username, "Client handler error")
-                }
+            if let Err(s) =
+                process_connection(socket, ip.clone(), client_nestmem, client_users).await
+            {
+                panic!("{}", s)
             }
             info!(ip = %ip, "Disconnected");
         });

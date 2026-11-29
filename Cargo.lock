@@ -259,7 +259,6 @@ dependencies = [
  "serde",
  "serde_json",
  "strum_macros",
- "tokio",
 ]
 
 [[package]]
