@@ -40,7 +40,6 @@ OK Created
 in /message get item v value
 OK Data(k)
 ...10 seconds later...
-ERR ErrorNM(ObjectNotFound)
 in /message get item v value
 ERR ErrorNM(ObjectNotFound)
 ```
