@@ -2,7 +2,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::config::UsersConfig;
+use crate::config::UserConfig;
 use crate::parser::{TypeMethod, TypeTraget};
 use nestmem_core::Group;
 use tokio::{
@@ -17,11 +17,13 @@ const AUTH_TIMEOUT: Duration = Duration::from_secs(5);
 pub async fn handle_auth(
     socket: &mut TcpStream,
     ip: Arc<IpAddr>,
-    users: Arc<Vec<UsersConfig>>,
-) -> std::io::Result<Option<String>> {
+    users: Arc<[Arc<UserConfig>]>,
+) -> std::io::Result<Option<Arc<UserConfig>>> {
     let (reader, mut writer) = socket.split();
     let buf_reader = BufReader::new(reader);
+
     writer.write_all(b"WAIT AUTH\n").await?;
+
     let mut line = String::new();
     let read_result = tokio::time::timeout(
         AUTH_TIMEOUT,
@@ -31,7 +33,7 @@ pub async fn handle_auth(
 
     let bytes_read = match read_result {
         Ok(res) => res?,
-        Err(_e) => {
+        Err(_) => {
             warn!(ip = %ip, "Authorization error: timeout");
             let _ = writer.write_all(b"ERR AuthTimeout\n").await;
             return Ok(None);
@@ -43,21 +45,20 @@ pub async fn handle_auth(
     }
 
     let mut tokens = line.trim().split_whitespace();
-    let cmd = tokens.next();
-    let username = tokens.next();
-    let password = tokens.next();
-
-    if let (Some("auth"), Some(user), Some(pass), None) = (cmd, username, password, tokens.next()) {
-        if users
+    if let (Some("auth"), Some(user), Some(pass), None) =
+        (tokens.next(), tokens.next(), tokens.next(), tokens.next())
+    {
+        if let Some(user) = users
             .iter()
-            .any(|u| u.username == user && u.password == pass)
+            .find(|u| u.username == user && u.password == pass)
         {
-            info!(ip = %ip, username = %user, "Successful client login");
-            return Ok(Some(user.to_string()));
+            info!(ip = %ip, username = %&user.username, "Successful client login");
+            return Ok(Some(user.clone()));
         }
     }
 
     warn!(ip = %ip, "Authorization error: incorrect username or password");
+    let _ = writer.write_all(b"ERR InvalidCredentials\n").await;
     Ok(None)
 }
 
@@ -65,7 +66,7 @@ pub async fn handle_client(
     socket: &mut TcpStream,
     ip: Arc<IpAddr>,
     root: Arc<Group>,
-    username: String,
+    user: Arc<UserConfig>,
 ) -> std::io::Result<()> {
     let (reader, mut writer) = socket.split();
     let mut buf_reader = BufReader::new(reader);
@@ -86,23 +87,27 @@ pub async fn handle_client(
             continue;
         }
 
+        if input == "EXIT"{
+            return Ok(());
+        }
+
         let res = (|| -> Result<_, Box<dyn std::fmt::Display + Send>> {
             let mut tokens = input.split_whitespace();
             let target = TypeTraget::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
             let method = TypeMethod::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
             method
-                .execute(target, root.clone())
+                .execute(target, root.clone(), user.permissions.clone())
                 .map_err(|e| Box::new(e) as _)
         })();
         match res {
             Ok(data) => {
-                info!(ip = %ip, username = %username, command = %input, received = %data,"The client sent a command");
+                info!(ip = %ip, username = user.username, command = %input, received = %data,"The client sent a command");
                 writer
                     .write_all(format!("OK {}\n", data).as_bytes())
                     .await?;
             }
             Err(e) => {
-                info!(ip = %ip, username = %username, command = %input, received = %e,"The client sent a command");
+                info!(ip = %ip, username = %user.username, command = %input, received = %e,"The client sent a command");
                 writer.write_all(format!("ERR {}\n", e).as_bytes()).await?;
             }
         }

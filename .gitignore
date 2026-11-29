@@ -1,2 +1,5 @@
 /target
 config-nestmem.yaml
+# I making Dockerfile
+Dockerfile 
+lines_test.txt

@@ -1,9 +1,10 @@
 use nestmem_core::{Group, Object, ObjectType, StorageWalker, SystemTtl};
-use tracing::info;
 use std::str::SplitWhitespace;
 use std::sync::Arc;
+use tracing::info;
 
 use super::ErrorToken;
+use crate::config::{PermissionsGroups, UserPermissions};
 use crate::parser::{ErrorExecute, target::TypeTraget};
 use crate::tokens::{common::*, method::*};
 
@@ -12,8 +13,11 @@ pub enum TypeGetItem {
     Value,
 }
 
+#[derive(strum_macros::Display)]
 pub enum TypeMethod {
+    #[strum(to_string = "CreateItem")]
     CreateItem(String, String, Option<SystemTtl>),
+    #[strum(to_string = "GetItem")]
     GetItem(String, TypeGetItem),
 }
 
@@ -100,6 +104,7 @@ impl TypeMethod {
         self,
         target: TypeTraget,
         root: Arc<Group>,
+        user_permissions: Arc<UserPermissions>,
     ) -> Result<ExecuteReply, ErrorExecute> {
         let paths = target.get_paths();
         for path in paths {
@@ -107,9 +112,19 @@ impl TypeMethod {
             for point in path {
                 sw.cd_str(point)?;
             }
+
+            if !self.required_permission(&user_permissions, sw.clone()) {
+                return Err(ErrorExecute::NoPermission(self.to_string()));
+            }
+
             match self {
                 TypeMethod::CreateItem(key, value, ttl) => {
-                    let _obj = Object::item(key.clone(), value.clone(), ttl.clone(), Arc::downgrade(&sw.current_dir))?;
+                    let _obj = Object::item(
+                        key.clone(),
+                        value.clone(),
+                        ttl.clone(),
+                        Arc::downgrade(&sw.current_dir),
+                    )?;
                     info!(key = %key, value = %key, ttl = ?ttl, "New object(item)");
                     return Ok(ExecuteReply::Created);
                 }
@@ -138,6 +153,29 @@ impl TypeMethod {
 
         Ok(ExecuteReply::Unkown)
     }
+
+    fn required_permission(
+        &self,
+        user_permissions: &UserPermissions,
+        mut storage_walker: StorageWalker,
+    ) -> bool {
+        let perm = match self {
+            TypeMethod::CreateItem(_, _, _) => PermissionsGroups::CreateItem,
+            TypeMethod::GetItem(_, _) => PermissionsGroups::GetItem,
+        };
+
+        loop {
+            match user_permissions.has_permission(storage_walker.current_dir.clone(), perm.clone()) {
+                Some(allowed) => return allowed,
+                None => {
+                    if storage_walker.up().is_err() {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 pub struct Method {

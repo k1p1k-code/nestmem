@@ -20,6 +20,8 @@ pub enum ErrorExecute {
     ErrorType(&'static str),
     ErrorNm(ErrorNM),
     ErrorSw(ErrorSW),
+    #[strum(to_string = "NoPermission({0})")]
+    NoPermission(String),
 }
 
 impl From<ErrorNM> for ErrorExecute {
