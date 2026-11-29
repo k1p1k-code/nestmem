@@ -252,12 +252,13 @@ dependencies = [
 [[package]]
 name = "nestmem-core"
 version = "0.0.3"
-source = "git+https://github.com/k1p1k-code/nestmem-core.git?rev=9621e5d#9621e5d90655bcc9156e9d29ba3c041a6fc3ddcb"
+source = "git+https://github.com/k1p1k-code/nestmem-core.git?rev=ab3f830#ab3f83030eaf776bdf975f29cf702baec8ff10be"
 dependencies = [
  "dashmap",
  "enum_dispatch",
  "serde",
  "serde_json",
+ "strum_macros",
  "tokio",
 ]
 

@@ -56,6 +56,9 @@ impl TypeMethod {
                         let ttl = tokens
                             .next()
                             .map(|ttl_as| {
+                                if ttl_as == "none" {
+                                    return Ok(None);
+                                }
                                 let (last_idx, last_char) = ttl_as
                                     .char_indices()
                                     .next_back()
@@ -64,12 +67,13 @@ impl TypeMethod {
                                     .parse()
                                     .map_err(|_| ErrorToken::EmptyArgs("invalid number"))?;
                                 match last_char {
-                                    'm' => Ok(SystemTtl::new(nestmem_core::TimeTtl::Minutes(val))),
-                                    's' => Ok(SystemTtl::new(nestmem_core::TimeTtl::Seconds(val))),
+                                    'm' => Ok(Some(SystemTtl::new(nestmem_core::TimeTtl::Minutes(val)))),
+                                    's' => Ok(Some(SystemTtl::new(nestmem_core::TimeTtl::Seconds(val)))),
                                     _ => Err(ErrorToken::InvalidArgs("m | s in ttl")),
                                 }
                             })
-                            .transpose()?;
+                            .transpose()?
+                            .flatten();
                         TypeMethod::CreateItem(key, value, ttl)
                     }
                     GROUP => todo!(),

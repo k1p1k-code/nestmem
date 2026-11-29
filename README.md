@@ -29,6 +29,20 @@ auth service-notify 1111
 CONNECT
 in /notify/android create item app2 ads 8m    
 OK Created
+EXIT
+
+
+$ nc 127.0.0.1 2314
+WAIT AUTH
+auth service-message 1111
+in /message create item v k none
+OK Created
+in /message get item v value
+OK Data(k)
+...10 seconds later...
+ERR ErrorNM(ObjectNotFound)
+in /message get item v value
+ERR ErrorNM(ObjectNotFound)
 ```
 
 Example config

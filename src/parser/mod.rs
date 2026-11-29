@@ -18,20 +18,22 @@ pub enum ErrorToken<'a> {
 #[derive(strum_macros::Display)]
 pub enum ErrorExecute {
     ErrorType(&'static str),
-    ErrorNm(ErrorNM),
-    ErrorSw(ErrorSW),
+    #[strum(to_string = "ErrorNM({0})")]
+    ErrorNM(ErrorNM),
+    #[strum(to_string = "ErrorSW({0})")]
+    ErrorSW(ErrorSW),
     #[strum(to_string = "NoPermission({0})")]
     NoPermission(String),
 }
 
 impl From<ErrorNM> for ErrorExecute {
     fn from(value: ErrorNM) -> Self {
-        Self::ErrorNm(value)
+        Self::ErrorNM(value)
     }
 }
 
 impl From<ErrorSW> for ErrorExecute {
     fn from(value: ErrorSW) -> Self {
-        Self::ErrorSw(value)
+        Self::ErrorSW(value)
     }
 }
