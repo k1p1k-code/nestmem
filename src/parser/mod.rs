@@ -15,6 +15,7 @@ pub enum ErrorToken<'a> {
     UnkownToken(&'a str),
 }
 
+#[derive(Debug)]
 #[derive(strum_macros::Display)]
 pub enum ErrorExecute {
     ErrorType(&'static str),

@@ -30,16 +30,19 @@ pub enum ExecuteReply {
     Ok,
     #[strum(to_string = "Data({0})")]
     Data(String),
-    #[strum(to_string = "Execute({0:?})")]
-    Execute(Vec<ExecuteReply>),
     Unkown,
 }
 
-impl TypeMethod {
-    pub fn to_method(self) -> Method {
-        return Method { mtd: self };
-    }
+#[derive(Debug)]
+#[derive(strum_macros::Display)]
+pub enum Execute{
+    #[strum(to_string = "Reply({0:?})")]
+    Reply(ExecuteReply),
+    #[strum(to_string = "Error({0:?})")]
+    Error(ErrorExecute)
+}
 
+impl TypeMethod {
     pub fn parse<'a>(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>> {
         let first_command = tokens.next().ok_or(ErrorToken::Empty)?;
         let obj_as = tokens.next().ok_or(ErrorToken::EmptyArgs("item | group"))?;
@@ -124,18 +127,22 @@ impl TypeMethod {
         target: TypeTraget,
         root: Arc<Group>,
         user_permissions: Arc<UserPermissions>,
-    ) -> Result<ExecuteReply, ErrorExecute> {
+    ) -> Result<Vec<Execute>, ErrorExecute> {
         let paths = target.get_paths();
-        let mut result_data: Vec<ExecuteReply> = vec![];
+        let mut result_data: Vec<Execute> = vec![];
         for path in paths {
             let mut sw = StorageWalker::from_group(root.clone());
+            let mut point_last: Option<&str> = None;
             for point in path {
                 sw.cd_str(point)?;
+                point_last = Some(point);
             }
 
             if !self.required_permission(&user_permissions, sw.clone()) {
-                return Err(ErrorExecute::NoPermission(self.to_string()));
+                result_data.push(Execute::Error(ErrorExecute::NoPermission(format!("in {:?} | {}", point_last, self))));
+                continue;
             }
+            let _ = point_last;
             match &self {
                 TypeMethod::CreateItem(key, value, ttl) => {
                     let _obj = Object::item(
@@ -144,8 +151,8 @@ impl TypeMethod {
                         ttl.clone(),
                         Arc::downgrade(&sw.current_dir),
                     )?;
-                    info!(key = %key, value = %key, ttl = ?ttl, "New object(item)");
-                    result_data.push(ExecuteReply::Created);
+                    info!(key = %key, value = %value, ttl = ?ttl, "New object(item)");
+                    result_data.push(Execute::Reply(ExecuteReply::Created));
                 }
 
                 TypeMethod::GetItem(key, typ) => {
@@ -154,7 +161,8 @@ impl TypeMethod {
                     let item = match &obj.typ {
                         ObjectType::Item(i) => i,
                         ObjectType::Group(_) => {
-                            return Err(ErrorExecute::ErrorType("receive group"));
+                            result_data.push(Execute::Error(ErrorExecute::ErrorType("receive group")));
+                            continue;
                         }
                     };
                     let data = match typ {
@@ -166,25 +174,24 @@ impl TypeMethod {
                             None => "None".to_string(),
                         },
                     };
-                    result_data.push(ExecuteReply::Data(data));
+                    result_data.push(Execute::Reply(ExecuteReply::Data(data)));
                 }
 
                 TypeMethod::DeleteItem(key) => {
                     let obj = sw.current_dir.find_obj_for_key(key.clone())?;
                     if let ObjectType::Group(_) = &obj.typ{
-                        return Err(ErrorExecute::ErrorType("receive group"));
+                        result_data.push(Execute::Error(ErrorExecute::ErrorType("receive group")));
+                        continue;
                     }
                     obj.delete()?;
-                    result_data.push(ExecuteReply::Ok);
+                    result_data.push(Execute::Reply(ExecuteReply::Ok));
                 }
 
             }
             
         }
-        if result_data.is_empty(){
-            return Ok(ExecuteReply::Unkown);
-        }
-        return Ok(ExecuteReply::Execute(result_data));
+
+        return Ok(result_data);
 
     }
 
@@ -213,6 +220,3 @@ impl TypeMethod {
     }
 }
 
-pub struct Method {
-    pub mtd: TypeMethod,
-}

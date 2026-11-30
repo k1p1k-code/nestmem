@@ -158,6 +158,7 @@ pub async fn handle_client(
 
             match res {
                 Ok(data) => {
+                    let data = format!("{:?}", data);
                     info!(ip = %ip, username = %user.username, command = %input, received = %data, "The client sent a command");
                     buf_writer
                         .write_all(format!("OK {}\n", data).as_bytes())
