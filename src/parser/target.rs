@@ -2,29 +2,28 @@ use super::ErrorToken;
 use crate::tokens::traget::*;
 use std::str::SplitWhitespace;
 
-pub enum TypeTraget {
-    In(String),
-    Select(Vec<String>),
+pub enum TypeTraget<'a> {
+    In(&'a str),
+    Select(Vec<&'a str>),
 }
 
-impl TypeTraget {
-    pub fn parse<'a>(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>> {
+impl <'a>TypeTraget <'a> {
+    pub fn parse(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>> {
         let first_command = tokens.next().ok_or(ErrorToken::Empty)?;
         let m = match first_command {
             TARGET_IN => {
                 let path = tokens
                     .next()
-                    .ok_or(ErrorToken::EmptyArgs("in"))?
-                    .to_string();
+                    .ok_or(ErrorToken::EmptyArgs("in"))?;
                 TypeTraget::In(path)
             }
             TARGET_SELECT => {
                 let raw_paths = tokens.next().ok_or(ErrorToken::EmptyArgs("select"))?;
-                let paths: Vec<String> = raw_paths
+                let paths: Vec<&'a str> = raw_paths
                     .split(',')
                     .filter(|s| !s.is_empty())
-                    .map(String::from)
                     .collect();
+                
                 if paths.is_empty() {
                     return Err(ErrorToken::EmptyArgs("select"));
                 }
