@@ -23,12 +23,15 @@ pub enum TypeMethod {
     DeleteItem(String),
 }
 
+#[derive(Debug)]
 #[derive(strum_macros::Display)]
 pub enum ExecuteReply {
     Created,
     Ok,
     #[strum(to_string = "Data({0})")]
     Data(String),
+    #[strum(to_string = "Execute({0:?})")]
+    Execute(Vec<ExecuteReply>),
     Unkown,
 }
 
@@ -123,6 +126,7 @@ impl TypeMethod {
         user_permissions: Arc<UserPermissions>,
     ) -> Result<ExecuteReply, ErrorExecute> {
         let paths = target.get_paths();
+        let mut result_data: Vec<ExecuteReply> = vec![];
         for path in paths {
             let mut sw = StorageWalker::from_group(root.clone());
             for point in path {
@@ -132,8 +136,7 @@ impl TypeMethod {
             if !self.required_permission(&user_permissions, sw.clone()) {
                 return Err(ErrorExecute::NoPermission(self.to_string()));
             }
-
-            match self {
+            match &self {
                 TypeMethod::CreateItem(key, value, ttl) => {
                     let _obj = Object::item(
                         key.clone(),
@@ -142,8 +145,9 @@ impl TypeMethod {
                         Arc::downgrade(&sw.current_dir),
                     )?;
                     info!(key = %key, value = %key, ttl = ?ttl, "New object(item)");
-                    return Ok(ExecuteReply::Created);
+                    result_data.push(ExecuteReply::Created);
                 }
+
                 TypeMethod::GetItem(key, typ) => {
                     let obj = sw.current_dir.find_obj_for_key(key.clone())?;
                     info!(key = %key, "Searching for an object by key");
@@ -162,18 +166,26 @@ impl TypeMethod {
                             None => "None".to_string(),
                         },
                     };
-                    return Ok(ExecuteReply::Data(data));
+                    result_data.push(ExecuteReply::Data(data));
                 }
 
                 TypeMethod::DeleteItem(key) => {
                     let obj = sw.current_dir.find_obj_for_key(key.clone())?;
+                    if let ObjectType::Group(_) = &obj.typ{
+                        return Err(ErrorExecute::ErrorType("receive group"));
+                    }
                     obj.delete()?;
-                    return Ok(ExecuteReply::Ok);
+                    result_data.push(ExecuteReply::Ok);
                 }
-            }
-        }
 
-        Ok(ExecuteReply::Unkown)
+            }
+            
+        }
+        if result_data.is_empty(){
+            return Ok(ExecuteReply::Unkown);
+        }
+        return Ok(ExecuteReply::Execute(result_data));
+
     }
 
     fn required_permission(
