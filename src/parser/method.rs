@@ -14,13 +14,13 @@ pub enum TypeGetItem {
 }
 
 #[derive(strum_macros::Display)]
-pub enum TypeMethod {
+pub enum TypeMethod<'a> {
     #[strum(to_string = "CreateItem")]
-    CreateItem(String, String, Option<SystemTtl>),
+    CreateItem(&'a str, &'a str, Option<SystemTtl>),
     #[strum(to_string = "GetItem")]
-    GetItem(String, TypeGetItem),
+    GetItem(&'a str, TypeGetItem),
     #[strum(to_string = "DeleteItem")]
-    DeleteItem(String),
+    DeleteItem(&'a str),
 }
 
 #[derive(Debug)]
@@ -42,8 +42,8 @@ pub enum Execute{
     Error(ErrorExecute)
 }
 
-impl TypeMethod {
-    pub fn parse<'a>(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>> {
+impl <'a> TypeMethod <'a>{
+    pub fn parse(tokens: &mut SplitWhitespace<'a>) -> Result<Self, ErrorToken<'a>> {
         let first_command = tokens.next().ok_or(ErrorToken::Empty)?;
         let obj_as = tokens.next().ok_or(ErrorToken::EmptyArgs("item | group"))?;
         let m = match first_command {
@@ -51,12 +51,10 @@ impl TypeMethod {
                 ITEM => {
                     let key = tokens
                         .next()
-                        .ok_or(ErrorToken::EmptyArgs("key"))?
-                        .to_string();
+                        .ok_or(ErrorToken::EmptyArgs("key"))?;
                     let value = tokens
                         .next()
-                        .ok_or(ErrorToken::EmptyArgs("value"))?
-                        .to_string();
+                        .ok_or(ErrorToken::EmptyArgs("value"))?;
                     let ttl = tokens
                         .next()
                         .map(|ttl_as| {
@@ -91,8 +89,7 @@ impl TypeMethod {
                 ITEM => {
                     let key = tokens
                         .next()
-                        .ok_or(ErrorToken::EmptyArgs("key"))?
-                        .to_string();
+                        .ok_or(ErrorToken::EmptyArgs("key"))?;
                     let typ = match tokens.next().ok_or(ErrorToken::EmptyArgs("ttl | value"))? {
                         "value" => TypeGetItem::Value,
                         "ttl" => TypeGetItem::Ttl,
@@ -108,8 +105,7 @@ impl TypeMethod {
                 ITEM => {
                     let key = tokens
                         .next()
-                        .ok_or(ErrorToken::EmptyArgs("key"))?
-                        .to_string();
+                        .ok_or(ErrorToken::EmptyArgs("key"))?;
 
                     TypeMethod::DeleteItem(key)
                 }
@@ -129,7 +125,7 @@ impl TypeMethod {
         user_permissions: Arc<UserPermissions>,
     ) -> Result<Vec<Execute>, ErrorExecute> {
         let paths = target.get_paths();
-        let mut result_data: Vec<Execute> = vec![];
+        let mut result_data: Vec<Execute> = Vec::with_capacity(paths.len());
         for path in paths {
             let mut sw = StorageWalker::from_group(root.clone());
             let mut point_last: Option<&str> = None;
@@ -137,26 +133,27 @@ impl TypeMethod {
                 sw.cd_str(point)?;
                 point_last = Some(point);
             }
-
-            if !self.required_permission(&user_permissions, sw.clone()) {
+            
+            let current_dir = sw.current_dir.clone();
+            if !self.required_permission(&user_permissions, sw) {
                 result_data.push(Execute::Error(ErrorExecute::NoPermission(format!("in {:?} | {}", point_last, self))));
                 continue;
             }
-            let _ = point_last;
+            
             match &self {
                 TypeMethod::CreateItem(key, value, ttl) => {
                     let _obj = Object::item(
-                        key.clone(),
-                        value.clone(),
+                        *key,
+                        *value,
                         ttl.clone(),
-                        Arc::downgrade(&sw.current_dir),
+                        Arc::downgrade(&current_dir),
                     )?;
                     info!(key = %key, value = %value, ttl = ?ttl, "New object(item)");
                     result_data.push(Execute::Reply(ExecuteReply::Created));
                 }
 
                 TypeMethod::GetItem(key, typ) => {
-                    let obj = sw.current_dir.find_obj_for_key(key.clone())?;
+                    let obj = current_dir.find_obj_for_key(*key)?;
                     info!(key = %key, "Searching for an object by key");
                     let item = match &obj.typ {
                         ObjectType::Item(i) => i,
@@ -178,7 +175,7 @@ impl TypeMethod {
                 }
 
                 TypeMethod::DeleteItem(key) => {
-                    let obj = sw.current_dir.find_obj_for_key(key.clone())?;
+                    let obj = current_dir.find_obj_for_key(*key)?;
                     if let ObjectType::Group(_) = &obj.typ{
                         result_data.push(Execute::Error(ErrorExecute::ErrorType("receive group")));
                         continue;
