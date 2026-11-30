@@ -245,4 +245,47 @@ initial_groups:
             ttl_policy: LazyItemTtl
 ```
 
+Our configuration concludes with `port`, which specifies the port on which the TCP server should start.
+``` yaml
+port: 2314
+
+users:
+  - username: service-notify
+    password: "1111"
+    permissions:
+      allowed_groups:
+        - group: notify
+          permissions_groups:
+            - GetItem
+            - CreateItem
+            - DeleteItem
+
+  - username: service-partners
+    password: "1111"
+    permissions:
+      allowed_groups:
+        - group: notify/xiaomi
+          permissions_groups:
+            - CreateItem
+      allowed_groups:
+        - group: notify/samsung
+          permissions_groups:
+            - CreateItem
+
+initial_groups:
+    - name: notify
+    ttl_policy: LazyItemTtl
+    groups:
+    - name: android
+    
+        ttl_policy: LazyItemTtl
+        - groups
+            - name: xiaomi
+            ttl_policy: LazyItemTtl
+
+        - groups
+            - name: samsung
+            ttl_policy: LazyItemTtl
+```
+
 Here we conclude the configuration of our application; you may return to the setup section if you wish.
