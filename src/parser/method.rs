@@ -123,17 +123,29 @@ impl <'a> TypeMethod <'a>{
         target: TypeTraget,
         root: Arc<Group>,
         user_permissions: Arc<UserPermissions>,
-    ) -> Result<Vec<Execute>, ErrorExecute> {
+    ) -> Vec<Execute> {
         let paths = target.get_paths();
         let mut result_data: Vec<Execute> = Vec::with_capacity(paths.len());
         for path in paths {
             let mut sw = StorageWalker::from_group(root.clone());
             let mut point_last: Option<&str> = None;
+            let mut suc_cd = true;
             for point in path {
-                sw.cd_str(point)?;
+                match sw.cd_str(point){
+                    Ok(_) => {},
+                    Err(e) => {
+                        result_data.push(Execute::Error(ErrorExecute::ErrorSW(e)));
+                        suc_cd = false;
+                        break;
+                    }
+                };
                 point_last = Some(point);
             }
             
+            if !suc_cd{
+                break;
+            }
+
             let current_dir = sw.current_dir.clone();
             if !self.required_permission(&user_permissions, sw) {
                 result_data.push(Execute::Error(ErrorExecute::NoPermission(format!("in {:?} | {}", point_last, self))));
@@ -142,18 +154,30 @@ impl <'a> TypeMethod <'a>{
             
             match &self {
                 TypeMethod::CreateItem(key, value, ttl) => {
-                    let _obj = Object::item(
+                    match Object::item(
                         *key,
                         *value,
                         ttl.clone(),
                         Arc::downgrade(&current_dir),
-                    )?;
+                    ){
+                        Ok(_) => {},
+                        Err(e) => {
+                            result_data.push(Execute::Error(ErrorExecute::ErrorNM(e)));
+                            continue;
+                        }
+                    }
                     info!(key = %key, value = %value, ttl = ?ttl, "New object(item)");
                     result_data.push(Execute::Reply(ExecuteReply::Created));
                 }
 
                 TypeMethod::GetItem(key, typ) => {
-                    let obj = current_dir.find_obj_for_key(*key)?;
+                    let obj = match current_dir.find_obj_for_key(*key){
+                        Ok(o) => o,
+                        Err(e) =>  {
+                            result_data.push(Execute::Error(ErrorExecute::ErrorNM(e)));
+                            continue;
+                        }
+                    };
                     info!(key = %key, "Searching for an object by key");
                     let item = match &obj.typ {
                         ObjectType::Item(i) => i,
@@ -175,20 +199,29 @@ impl <'a> TypeMethod <'a>{
                 }
 
                 TypeMethod::DeleteItem(key) => {
-                    let obj = current_dir.find_obj_for_key(*key)?;
+                    let obj = match current_dir.find_obj_for_key(*key){
+                        Ok(o) => o,
+                        Err(e) => {
+                            result_data.push(Execute::Error(ErrorExecute::ErrorNM(e)));
+                            continue;
+                        }
+                    };
                     if let ObjectType::Group(_) = &obj.typ{
                         result_data.push(Execute::Error(ErrorExecute::ErrorType("receive group")));
                         continue;
                     }
-                    obj.delete()?;
-                    result_data.push(Execute::Reply(ExecuteReply::Ok));
+                    match obj.delete(){
+                        Ok(_) => result_data.push(Execute::Reply(ExecuteReply::Ok)),
+                        Err(e) => result_data.push(Execute::Error(ErrorExecute::ErrorNM(e))),
+                    }
+                    
                 }
 
             }
             
         }
 
-        return Ok(result_data);
+        result_data
 
     }
 

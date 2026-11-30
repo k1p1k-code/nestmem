@@ -1,6 +1,6 @@
 [package]
 name = "nestmem"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A application that run server cache storage in RAM with TTL support"
 license = "Apache-2.0"

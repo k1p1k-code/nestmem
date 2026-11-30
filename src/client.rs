@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::config::UserConfig;
-use crate::parser::{TypeMethod, TypeTraget};
+use crate::parser::{Execute, TypeMethod, TypeTraget};
 use nestmem_core::Group;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, BufWriter},
@@ -147,13 +147,12 @@ pub async fn handle_client(
                 return Ok(());
             }
 
-            let res = (|| -> Result<_, Box<dyn std::fmt::Display + Send>> {
+            let res = (|| -> Result<Vec<Execute>, Box<dyn std::fmt::Display + Send>> {
                 let mut tokens = input.split_whitespace();
                 let target = TypeTraget::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
                 let method = TypeMethod::parse(&mut tokens).map_err(|e| Box::new(e) as _)?;
-                method
-                    .execute(target, root.clone(), user.permissions.clone())
-                    .map_err(|e| Box::new(e) as _)
+                
+                Ok(method.execute(target, root.clone(), user.permissions.clone()))
             })();
 
             match res {

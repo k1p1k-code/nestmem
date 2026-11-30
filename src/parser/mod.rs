@@ -1,6 +1,6 @@
 mod method;
 mod target;
-pub use method::TypeMethod;
+pub use method::{TypeMethod, Execute};
 use nestmem_core::{ErrorNM, ErrorSW};
 pub use target::TypeTraget;
 
@@ -35,6 +35,10 @@ impl From<ErrorNM> for ErrorExecute {
 
 impl From<ErrorSW> for ErrorExecute {
     fn from(value: ErrorSW) -> Self {
-        Self::ErrorSW(value)
+        match value{
+            ErrorSW::ErrorNM(enm) => Self::ErrorNM(enm),
+            _ => Self::ErrorSW(value)
+        }
+        
     }
 }
